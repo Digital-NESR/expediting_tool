@@ -433,7 +433,7 @@ function WipSection({
     <Section title="SAP WIP">
       <div className={`rounded-xl border px-3 py-2 ${boxClass}`}>
         <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-500">
-          {state.kind === 'raised' ? 'Service Request' : 'Status'}
+          {state.kind === 'raised' ? 'Ticket' : 'Status'}
         </p>
         <p
           className={`mt-1 flex items-center gap-2 break-words text-sm font-semibold ${textClass}`}
