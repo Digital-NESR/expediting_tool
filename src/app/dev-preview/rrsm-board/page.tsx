@@ -25,6 +25,7 @@ function line(partial: Partial<BoardLine> & Pick<BoardLine, 'id' | 'description'
     assetRef: '',
     segment: 'NPS_CMT',
     costCenter: 'C501100201',
+    entity: '',
     serviceNumber: '310000000011',
     uom: 'month',
     onHire: true,
@@ -117,6 +118,7 @@ const BOARD: RrsmBoard = {
       documents: [{ id: 1, kind: 'delivery_note', fileName: 'DN-Nov.pdf' }],
       lines: [
         line({
+          entity: 'NPS_CMT',
           id: 1,
           description: 'CMT-TOYOTA PRADO-22X51902',
           assetRef: '22X51902',
@@ -126,6 +128,7 @@ const BOARD: RrsmBoard = {
           opsSentAt: '2026-11-24T08:00:00Z',
         }),
         line({
+          entity: 'NPS_CMT',
           id: 2,
           description: 'NISSAN URVAN HIGH ROOF 2021',
           assetRef: '21X87635',
@@ -140,6 +143,7 @@ const BOARD: RrsmBoard = {
           opsValidator: SARA,
         }),
         line({
+          entity: 'SINO',
           id: 3,
           description: 'GMC SIERRA CREW CAB 4X4',
           assetRef: '22X94644',
@@ -151,6 +155,7 @@ const BOARD: RrsmBoard = {
           supplierInvoice: 675,
         }),
         line({
+          entity: 'CPVEN_CT',
           id: 4,
           description: 'TOYOTA COASTER 23X64609',
           assetRef: '23X64609',
@@ -162,6 +167,7 @@ const BOARD: RrsmBoard = {
           supplierInvoice: 455,
         }),
         line({
+          entity: 'SINO',
           id: 5,
           description: 'MITSUBISHI L200 — returned to depot',
           assetRef: '19X38963',

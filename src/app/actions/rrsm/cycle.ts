@@ -48,6 +48,8 @@ export interface BoardLine {
   assetRef: string;
   segment: string;
   costCenter: string;
+  /** The register line's entity (in Kuwait, the rentals sheet it came from); '' when unset. */
+  entity: string;
   serviceNumber: string;
   uom: string;
   onHire: boolean;
@@ -242,7 +244,8 @@ export async function getRrsmBoard(requestedCountry?: string | null): Promise<Rr
               COALESCE(l.gr_number, '') AS gr_number,
               l.on_hire, l.days,
               s.description, COALESCE(s.asset_ref, '') AS asset_ref, s.segment,
-              s.cost_center, COALESCE(s.service_number, '') AS service_number,
+              s.cost_center, COALESCE(s.entity, '') AS entity,
+              COALESCE(s.service_number, '') AS service_number,
               COALESCE(l.uom, s.uom) AS uom,
               l.supplier_rate, l.supplier_uom, l.change_status, l.pr_link_source,
               s.supplier_code, sup.name AS supplier_name,
@@ -476,6 +479,7 @@ function toBoardLine(r: QueryResultRow): BoardLine {
     assetRef: String(r.asset_ref ?? ''),
     segment: String(r.segment),
     costCenter: String(r.cost_center),
+    entity: String(r.entity ?? ''),
     serviceNumber: String(r.service_number ?? ''),
     uom: String(r.uom),
     onHire: Boolean(r.on_hire),

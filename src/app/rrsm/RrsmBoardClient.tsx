@@ -18,6 +18,7 @@
 
 import { useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
+import { groupByEntity, hasEntities, type BoardGrouping } from '@/lib/rrsm/board-groups';
 import {
   AlertTriangle,
   Check,
@@ -226,6 +227,8 @@ export default function RrsmBoardClient({ board, view }: { board: RrsmBoard; vie
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [sapFilter, setSapFilter] = useState<SapFilter>('all');
+  /* PR & PO only: one card per supplier, or per entity (Kuwait raises PRs entity by entity). */
+  const [grouping, setGrouping] = useState<BoardGrouping>('supplier');
   const [notice, setNotice] = useState('');
   /* Lines the buyer has ticked to send to an Ops validator. */
   const [ticked, setTicked] = useState<Set<number>>(new Set());
@@ -283,6 +286,12 @@ export default function RrsmBoardClient({ board, view }: { board: RrsmBoard; vie
         : board.suppliers,
     [board.suppliers, board.sap, sapFilter, view],
   );
+  const canGroupByEntity = view === 'buyer' && hasEntities(board.suppliers);
+  const byEntity = canGroupByEntity && grouping === 'entity';
+  const entityGroups = useMemo(
+    () => (byEntity ? groupByEntity(shownSuppliers) : []),
+    [byEntity, shownSuppliers],
+  );
 
   function refresh() {
     startTransition(() => router.refresh());
@@ -290,6 +299,83 @@ export default function RrsmBoardClient({ board, view }: { board: RrsmBoard; vie
 
   /* Sending to Ops is the buyer's, on PR & PO, in a country that runs the Ops step. */
   const sendsToOps = view === 'buyer' && board.canBuy && Boolean(board.country?.opsValidation);
+
+  type ShownSupplier = (typeof shownSuppliers)[number];
+  /* One line of the table, the same in either layout. Siblings (other open lines a PR link can
+     be applied to) stay the supplier's own, whichever card the line is drawn in. */
+  const renderRow = (l: BoardLine, s: ShownSupplier) => (
+    <Row
+      /* Keyed on the references too, so a row redraws its inputs after a PR
+         is linked or SAP fills a PO, rather than keeping the old ones. */
+      key={`${l.id}:${l.prNumber}:${l.poNumber}`}
+      line={l}
+      view={view}
+      money={money}
+      /* Each page offers only its own side's edits and moves. Somebody who
+         holds both roles switches page to do the other half, which keeps
+         "who changed this" answerable from the page they were on. */
+      /* As Ops, only a line sent to this person (an admin, any line). */
+      canValidate={
+        view === 'ops' &&
+        (board.isAdmin ||
+          (Boolean(l.opsSentAt) && l.opsValidator?.email.toLowerCase() === board.viewerEmail))
+      }
+      tick={
+        sendsToOps && sendable(l)
+          ? {
+              on: ticked.has(l.id),
+              toggle: () =>
+                setTicked((prev) => {
+                  const next = new Set(prev);
+                  if (next.has(l.id)) next.delete(l.id);
+                  else next.add(l.id);
+                  return next;
+                }),
+            }
+          : sendsToOps
+            ? 'none'
+            : null
+      }
+      showOps={Boolean(board.country!.opsValidation)}
+      canBuy={view === 'buyer' && board.canBuy}
+      busy={busy}
+      onRun={run}
+      sap={board.sap}
+      siblings={s.lines
+        .filter((o) => o.id !== l.id && !o.prNumber && o.stage !== 'closed')
+        .map((o) => o.id)}
+      supplierName={s.name}
+      showSupplier={byEntity}
+    />
+  );
+
+  const tableHead = (
+    <thead>
+      <tr className="text-[10.5px] uppercase tracking-wider text-slate-400">
+        {sendsToOps && <th className="w-8 py-2 pl-4" aria-label="Send to Ops" />}
+        <th className="px-4 py-2 text-left font-semibold">Asset / service</th>
+        {view === 'ops' ? (
+          <>
+            <th className="px-2 py-2 text-left font-semibold">On hire</th>
+            <th className="px-2 py-2 text-right font-semibold">Days</th>
+            <th className="px-2 py-2 text-right font-semibold">Qty</th>
+            <th className="px-2 py-2 text-right font-semibold">Rate</th>
+            <th className="px-2 py-2 text-right font-semibold">Total</th>
+            <th className="px-2 py-2 text-right font-semibold">vs last month</th>
+          </>
+        ) : (
+          <>
+            <th className="px-2 py-2 text-right font-semibold">Total</th>
+            <th className="px-2 py-2 text-left font-semibold">PR</th>
+            <th className="px-2 py-2 text-left font-semibold">PO</th>
+            <th className="px-2 py-2 text-left font-semibold">SAP status</th>
+            <th className="px-2 py-2 text-left font-semibold">GR no.</th>
+          </>
+        )}
+        <th className="px-4 py-2 text-right font-semibold">Stage</th>
+      </tr>
+    </thead>
+  );
 
   async function sendToOps(input: {
     lineIds?: number[];
@@ -582,108 +668,96 @@ export default function RrsmBoardClient({ board, view }: { board: RrsmBoard; vie
             </section>
           )}
 
-          {/* ── the lines, grouped by supplier ──────────────── */}
-          <div id="rrsm-lines" className="scroll-mt-24 space-y-5">
-            {shownSuppliers.map((s) => (
-              <section
-                key={s.code}
-                className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm"
-              >
-                <header className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-slate-100 bg-slate-50/70 px-4 py-2.5">
-                  <h2 className="text-[13.5px] font-semibold text-slate-800">{s.name}</h2>
-                  <SupplierDocs supplier={s} />
-                  <span className="font-mono text-[11px] text-slate-400">{s.code}</span>
-                  {s.paymentTerms && (
-                    <span className="rounded bg-white px-1.5 py-0.5 font-mono text-[10.5px] text-slate-500">
-                      {s.paymentTerms}
-                    </span>
-                  )}
-                  <span className="flex-1" />
-                  <span className="text-[12.5px] text-slate-500">
-                    {money.format(s.lines.reduce((n, l) => n + lineValue(l.qty, l.rate), 0))}{' '}
-                    {board.country!.currency}
-                  </span>
-                </header>
+          {canGroupByEntity && lines.length > 0 && (
+            <div className="flex items-center gap-2 text-[12.5px] text-slate-500">
+              Group by
+              <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
+                {(['supplier', 'entity'] as const).map((g) => (
+                  <button
+                    key={g}
+                    type="button"
+                    onClick={() => setGrouping(g)}
+                    aria-pressed={grouping === g}
+                    className={`rounded-md px-3 py-1 font-medium transition-colors ${
+                      grouping === g
+                        ? 'bg-[#307c4c] text-white'
+                        : 'text-slate-600 hover:bg-slate-50'
+                    }`}
+                  >
+                    {g === 'supplier' ? 'Supplier' : 'Entity'}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
 
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-[56rem] text-[13px]">
-                    <thead>
-                      <tr className="text-[10.5px] uppercase tracking-wider text-slate-400">
-                        {sendsToOps && <th className="w-8 py-2 pl-4" aria-label="Send to Ops" />}
-                        <th className="px-4 py-2 text-left font-semibold">Asset / service</th>
-                        {view === 'ops' ? (
-                          <>
-                            <th className="px-2 py-2 text-left font-semibold">On hire</th>
-                            <th className="px-2 py-2 text-right font-semibold">Days</th>
-                            <th className="px-2 py-2 text-right font-semibold">Qty</th>
-                            <th className="px-2 py-2 text-right font-semibold">Rate</th>
-                            <th className="px-2 py-2 text-right font-semibold">Total</th>
-                            <th className="px-2 py-2 text-right font-semibold">vs last month</th>
-                          </>
-                        ) : (
-                          <>
-                            <th className="px-2 py-2 text-right font-semibold">Total</th>
-                            <th className="px-2 py-2 text-left font-semibold">PR</th>
-                            <th className="px-2 py-2 text-left font-semibold">PO</th>
-                            <th className="px-2 py-2 text-left font-semibold">SAP status</th>
-                            <th className="px-2 py-2 text-left font-semibold">GR no.</th>
-                          </>
-                        )}
-                        <th className="px-4 py-2 text-right font-semibold">Stage</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {s.lines.map((l) => (
-                        <Row
-                          /* Keyed on the references too, so a row redraws its inputs after a PR
-                             is linked or SAP fills a PO, rather than keeping the old ones. */
-                          key={`${l.id}:${l.prNumber}:${l.poNumber}`}
-                          line={l}
-                          view={view}
-                          money={money}
-                          /* Each page offers only its own side's edits and moves. Somebody who
-                             holds both roles switches page to do the other half, which keeps
-                             "who changed this" answerable from the page they were on. */
-                          /* As Ops, only a line sent to this person (an admin, any line). */
-                          canValidate={
-                            view === 'ops' &&
-                            (board.isAdmin ||
-                              (Boolean(l.opsSentAt) &&
-                                l.opsValidator?.email.toLowerCase() === board.viewerEmail))
-                          }
-                          tick={
-                            sendsToOps && sendable(l)
-                              ? {
-                                  on: ticked.has(l.id),
-                                  toggle: () =>
-                                    setTicked((prev) => {
-                                      const next = new Set(prev);
-                                      if (next.has(l.id)) next.delete(l.id);
-                                      else next.add(l.id);
-                                      return next;
-                                    }),
-                                }
-                              : sendsToOps
-                                ? 'none'
-                                : null
-                          }
-                          showOps={Boolean(board.country!.opsValidation)}
-                          canBuy={view === 'buyer' && board.canBuy}
-                          busy={busy}
-                          onRun={run}
-                          sap={board.sap}
-                          siblings={s.lines
-                            .filter((o) => o.id !== l.id && !o.prNumber && o.stage !== 'closed')
-                            .map((o) => o.id)}
-                          supplierName={s.name}
-                        />
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </section>
-            ))}
-          </div>
+          {/* ── the lines, grouped by entity ────────────────── */}
+          {byEntity && (
+            <div id="rrsm-lines" className="scroll-mt-24 space-y-5">
+              {entityGroups.map((g) => (
+                <section
+                  key={g.entity}
+                  className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm"
+                >
+                  <header className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-slate-100 bg-slate-50/70 px-4 py-2.5">
+                    <h2 className="text-[13.5px] font-semibold text-slate-800">{g.entity}</h2>
+                    <span className="text-[11.5px] text-slate-400">
+                      {g.lines.length} {g.lines.length === 1 ? 'line' : 'lines'} ·{' '}
+                      {plural(new Set(g.lines.map((x) => x.supplier.code)).size, 'supplier')}
+                    </span>
+                    <span className="flex-1" />
+                    <span className="text-[12.5px] text-slate-500">
+                      {money.format(
+                        g.lines.reduce((n, x) => n + lineValue(x.line.qty, x.line.rate), 0),
+                      )}{' '}
+                      {board.country!.currency}
+                    </span>
+                  </header>
+                  <div className="overflow-x-auto">
+                    <table className="w-full min-w-[56rem] text-[13px]">
+                      {tableHead}
+                      <tbody>{g.lines.map((x) => renderRow(x.line, x.supplier))}</tbody>
+                    </table>
+                  </div>
+                </section>
+              ))}
+            </div>
+          )}
+
+          {/* ── the lines, grouped by supplier ──────────────── */}
+          {!byEntity && (
+            <div id="rrsm-lines" className="scroll-mt-24 space-y-5">
+              {shownSuppliers.map((s) => (
+                <section
+                  key={s.code}
+                  className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm"
+                >
+                  <header className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-slate-100 bg-slate-50/70 px-4 py-2.5">
+                    <h2 className="text-[13.5px] font-semibold text-slate-800">{s.name}</h2>
+                    <SupplierDocs supplier={s} />
+                    <span className="font-mono text-[11px] text-slate-400">{s.code}</span>
+                    {s.paymentTerms && (
+                      <span className="rounded bg-white px-1.5 py-0.5 font-mono text-[10.5px] text-slate-500">
+                        {s.paymentTerms}
+                      </span>
+                    )}
+                    <span className="flex-1" />
+                    <span className="text-[12.5px] text-slate-500">
+                      {money.format(s.lines.reduce((n, l) => n + lineValue(l.qty, l.rate), 0))}{' '}
+                      {board.country!.currency}
+                    </span>
+                  </header>
+
+                  <div className="overflow-x-auto">
+                    <table className="w-full min-w-[56rem] text-[13px]">
+                      {tableHead}
+                      <tbody>{s.lines.map((l) => renderRow(l, s))}</tbody>
+                    </table>
+                  </div>
+                </section>
+              ))}
+            </div>
+          )}
 
           {board.suppliers.length > 0 && !shownSuppliers.length && (
             <Empty title="No lines match" body="Nothing in this cycle is in that SAP state." />
@@ -720,6 +794,7 @@ function Row({
   sap,
   siblings,
   supplierName,
+  showSupplier = false,
   tick,
   showOps,
 }: {
@@ -734,6 +809,8 @@ function Row({
   /** This supplier's other open lines with no PR, which a PR link can be applied to as well. */
   siblings: number[];
   supplierName: string;
+  /** Grouped by entity, the card no longer says whose line this is, so the row does. */
+  showSupplier?: boolean;
   /** The send-to-Ops tick box: a box, an empty cell ('none'), or no column at all (null). */
   tick: { on: boolean; toggle: () => void } | 'none' | null;
   /** The country runs Ops validation, so say who validates the line. */
@@ -817,7 +894,15 @@ function Row({
           )}
           <div className="min-w-0">
             <div className="truncate font-medium text-slate-800">{line.description}</div>
+            {showSupplier && (
+              <div className="truncate text-[11.5px] text-slate-500">{supplierName}</div>
+            )}
             <div className="mt-0.5 flex flex-wrap gap-x-2 font-mono text-[10.5px] text-slate-400">
+              {line.entity && !showSupplier && (
+                <span className="rounded bg-emerald-50 px-1 font-sans font-semibold text-[#307c4c]">
+                  {line.entity}
+                </span>
+              )}
               {line.assetRef && <span>{line.assetRef}</span>}
               <span>{line.segment}</span>
               <span>{line.costCenter}</span>
@@ -1723,4 +1808,8 @@ function NextStepBanner({
       )}
     </section>
   );
+}
+
+function plural(n: number, word: string): string {
+  return `${n} ${word}${n === 1 ? '' : 's'}`;
 }

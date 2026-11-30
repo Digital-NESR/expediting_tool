@@ -122,6 +122,7 @@ export default function RrsmRegisterClient({
           r.supplierName,
           r.supplierCode,
           r.segment,
+          r.entity,
           r.costCenter,
           r.costCenterName,
           r.serviceNumber,
@@ -165,7 +166,7 @@ export default function RrsmRegisterClient({
             e.subcategory_name ?? '',
           ].some((v) => v.toLowerCase().includes(needle)) ||
           (unitsOf.get(e.code) ?? []).some((u) =>
-            [u.assetRef, u.costCenter, u.segment, u.description].some((v) =>
+            [u.assetRef, u.costCenter, u.segment, u.entity, u.description].some((v) =>
               v.toLowerCase().includes(needle),
             ),
           ),
@@ -500,7 +501,10 @@ export default function RrsmRegisterClient({
                           </div>
                         </td>
                         <td className="px-2 py-2.5">
-                          <div className="text-slate-700">{r.segment}</div>
+                          <div className="text-slate-700">
+                            {r.entity && <EntityTag entity={r.entity} />}
+                            {r.segment}
+                          </div>
                           <div
                             className={`font-mono text-[10.5px] ${
                               r.costCenter === 'TBC'
@@ -800,7 +804,10 @@ function ItemRows({
                   <span className="ml-1.5 font-mono text-[11px] text-slate-400">{u.assetRef}</span>
                 )}
               </td>
-              <td className="px-2 py-1.5 text-slate-500">{u.segment}</td>
+              <td className="px-2 py-1.5 text-slate-500">
+                {u.entity && <EntityTag entity={u.entity} />}
+                {u.segment}
+              </td>
               <td />
               <td className="px-2 py-1.5 font-mono text-[11.5px] text-slate-500">
                 {u.costCenter === 'TBC' ? (
@@ -846,6 +853,15 @@ function CostCenters({ units }: { units: RegisterRow[] }) {
     <span title={all.join(', ')}>
       {tbc(all[0])}
       <span className="ml-1 font-sans text-[11px] text-slate-400">+{all.length - 1} more</span>
+    </span>
+  );
+}
+
+/** The register line's entity (Kuwait: the rentals sheet it came from), ahead of its segment. */
+function EntityTag({ entity }: { entity: string }) {
+  return (
+    <span className="mr-1.5 rounded bg-emerald-50 px-1 text-[11px] font-semibold text-[#307c4c]">
+      {entity}
     </span>
   );
 }
