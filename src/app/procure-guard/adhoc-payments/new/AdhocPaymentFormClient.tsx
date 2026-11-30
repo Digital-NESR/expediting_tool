@@ -14,7 +14,6 @@ import {
   createAdhocPayment,
   getProcureGuardNotificationPreview,
   updateAdhocPaymentRequest,
-  uploadProcureGuardDocument,
 } from '@/app/actions/procureGuard';
 import {
   COUNTRY_OPTIONS,
@@ -23,6 +22,11 @@ import {
   SPEND_CATEGORY_OPTIONS,
   usdEquivalentFmt,
 } from '@/lib/procureGuard-utils';
+import {
+  MAX_PROCURE_GUARD_FILE_BYTES,
+  MAX_PROCURE_GUARD_FILE_LABEL,
+} from '@/lib/procure-guard/constants';
+import { sendProcureGuardUpload } from '@/lib/procure-guard/send-upload';
 import { requisitionError } from '@/lib/procure-guard/requisition';
 import type {
   AdhocPaymentRequest,
@@ -36,7 +40,6 @@ const INP =
   'w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-800 outline-none transition focus:border-[#307c4c] focus:ring-2 focus:ring-[#307c4c]/20 placeholder:text-slate-400';
 const ERR =
   'w-full rounded-lg border border-red-300 bg-red-50 px-3 py-2.5 text-sm text-slate-800 outline-none transition focus:border-red-500 focus:ring-2 focus:ring-red-100 placeholder:text-slate-400';
-const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const ADHOC_EMAIL_TEST_ROLES = ['SCM Manager', 'Supply Chain Director', 'Requester Updates'];
 
 function Field({
@@ -143,7 +146,7 @@ function AttachmentPicker({
           Choose files
         </label>
         <p className="text-xs leading-relaxed text-slate-500">
-          Attach supporting documents up to 10 MB each.
+          Attach supporting documents up to {MAX_PROCURE_GUARD_FILE_LABEL} each.
         </p>
       </div>
       {files.length === 0 ? (
@@ -331,8 +334,8 @@ export default function AdhocPaymentFormClient(_props: {
           e[`roleTest-${role}`] = `Invalid email: ${invalidRoleEmails[0]}`;
       }
     }
-    if (selectedFiles.some((file) => file.size > MAX_FILE_BYTES))
-      e.attachments = 'Each file must be 10 MB or smaller.';
+    if (selectedFiles.some((file) => file.size > MAX_PROCURE_GUARD_FILE_BYTES))
+      e.attachments = `Each file must be ${MAX_PROCURE_GUARD_FILE_LABEL} or smaller. Compress the PDF or split it into parts.`;
     if (!acknowledged) e.acknowledged = 'Acknowledgement is required.';
     return e;
   }
@@ -371,7 +374,7 @@ export default function AdhocPaymentFormClient(_props: {
       fd.append('request_id', String(requestId));
       fd.append('document_type', 'request_attachment');
       fd.append('custom_name', fileBaseName(file.name));
-      const uploaded = await uploadProcureGuardDocument(fd);
+      const uploaded = await sendProcureGuardUpload(fd, file.name);
       if (!uploaded.success) return uploaded.error || `Upload failed for ${file.name}.`;
     }
     return '';

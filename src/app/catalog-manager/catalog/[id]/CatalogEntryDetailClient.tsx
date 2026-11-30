@@ -1,5 +1,6 @@
 'use client';
 
+import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL, tooLargeMessage } from '@/lib/upload-limit';
 import { useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -85,8 +86,8 @@ export default function CatalogEntryDetailClient({
 
   async function onUpload(file: File) {
     setDocError(null);
-    if (file.size > 5 * 1024 * 1024) {
-      setDocError('File is too large — max 5 MB.');
+    if (file.size > MAX_UPLOAD_BYTES) {
+      setDocError(tooLargeMessage(file.name));
       return;
     }
     setUploading(true);
@@ -100,7 +101,12 @@ export default function CatalogEntryDetailClient({
       await addEntryDocument(entry.id, form);
       router.refresh();
     } catch (e) {
-      setDocError(e instanceof Error ? e.message : 'Upload failed.');
+      /* A refused request (over the platform's cap) throws a generic network error; say why. */
+      setDocError(
+        e instanceof Error && e.message.includes(MAX_UPLOAD_LABEL)
+          ? e.message
+          : `Upload failed. Files must be ${MAX_UPLOAD_LABEL} or smaller.`,
+      );
     } finally {
       setUploading(false);
       if (fileRef.current) fileRef.current.value = '';
@@ -397,7 +403,7 @@ export default function CatalogEntryDetailClient({
                 <Icon name={uploading ? 'clock' : 'upload'} className="h-4 w-4" />{' '}
                 {uploading ? 'Uploading…' : 'Attach document'}
               </button>
-              <span className="text-[11px] text-slate-400">PDF/XLSX/DOCX/image · max 5 MB</span>
+              <span className="text-[11px] text-slate-400">PDF/XLSX/DOCX/image · max {MAX_UPLOAD_LABEL}</span>
               <input
                 ref={fileRef}
                 type="file"

@@ -1,3 +1,4 @@
+import { MAX_UPLOAD_BYTES } from '@/lib/upload-limit';
 import type { PoolClient } from 'pg';
 import { withTransaction } from '@/lib/db/tx';
 import { logger } from '@/lib/logger';
@@ -21,7 +22,8 @@ import {
 
 const log = logger('soa-submission-store');
 
-export const MAX_SOA_BYTES = 10 * 1024 * 1024;
+/** The platform's upload cap (see `@/lib/upload-limit`); it used to be an unreachable 10 MB. */
+export const MAX_SOA_BYTES = MAX_UPLOAD_BYTES;
 
 export interface StoreInput {
   entryId: number;

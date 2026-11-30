@@ -1,5 +1,6 @@
 'use server';
 
+import { tooLargeMessage, totalTooLarge, totalTooLargeMessage } from '@/lib/upload-limit';
 import { headers } from 'next/headers';
 import type { QueryResultRow } from 'pg';
 import { logger } from '@/lib/logger';
@@ -271,7 +272,10 @@ export async function submitSupplierResponse(form: FormData): Promise<SupplierRe
     const main = form.getAll('main').filter((f): f is File => f instanceof File && f.size > 0);
     const supporting = form.getAll('supporting').filter((f): f is File => f instanceof File && f.size > 0);
     for (const f of [...main, ...supporting]) {
-      if (f.size > MAX_FILE_BYTES) return { success: false, error: `${f.name} is larger than 15 MB.` };
+      if (f.size > MAX_FILE_BYTES) return { success: false, error: tooLargeMessage(f.name) };
+    }
+    if (totalTooLarge([...main, ...supporting])) {
+      return { success: false, error: totalTooLargeMessage() };
     }
     if (t.attachments === 'required' && !supporting.length) {
       return { success: false, error: 'Attach the supporting documents requested.' };

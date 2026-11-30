@@ -1,5 +1,6 @@
 'use client';
 
+import { MAX_UPLOAD_LABEL, sendUpload } from '@/lib/upload-limit';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Download, Paperclip, Trash2 } from 'lucide-react';
@@ -186,7 +187,7 @@ export default function AssessmentForm({
       if (f.size > MAX_EVIDENCE_BYTES) {
         flash(
           'error',
-          `${f.name} is over 5 MB. Put it on SharePoint and paste the link as the evidence reference.`,
+          `${f.name} is over ${MAX_UPLOAD_LABEL}. Put it on SharePoint and paste the link as the evidence reference.`,
         );
         continue;
       }
@@ -194,7 +195,7 @@ export default function AssessmentForm({
       fd.set('assessmentId', String(a.id));
       fd.set('questionRef', ref);
       fd.set('file', f);
-      const res = await uploadIcsaEvidence(fd);
+      const res = await sendUpload(() => uploadIcsaEvidence(fd), f.name);
       if (res.success && res.data) {
         const d = res.data;
         setEvidence((prev) => [
@@ -844,7 +845,7 @@ function QuestionCard({
           </div>
           <div>
             <p className={LABEL}>
-              Attached evidence (up to {MAX_FILES_PER_QUESTION} files, 5 MB each)
+              Attached evidence (up to {MAX_FILES_PER_QUESTION} files, {MAX_UPLOAD_LABEL} each)
             </p>
             {files.length > 0 && (
               <ul className="mb-2 space-y-1">

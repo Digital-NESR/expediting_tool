@@ -1,5 +1,6 @@
 'use client';
 
+import { MAX_UPLOAD_LABEL } from '@/lib/upload-limit';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { TiteMark } from '@/components/ToolMarks';
 import { useRouter } from 'next/navigation';
@@ -939,7 +940,7 @@ export default function NewShipmentClient({
               <h2 className="text-sm font-bold text-slate-800">8. Required Documents</h2>
               <p className="text-xs text-slate-400 mt-0.5">
                 All five document types are required. Files are uploaded after the shipment is
-                saved. Maximum 10 MB per file.
+                saved. Maximum {MAX_UPLOAD_LABEL} per file.
               </p>
             </div>
             <div className="px-5 py-5">

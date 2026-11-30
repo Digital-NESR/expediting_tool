@@ -7,6 +7,7 @@ import { asSerialised } from '@/lib/db/sql';
 import { withTransaction } from '@/lib/db/tx';
 import { canUseLaptopReviewerQueue } from '@/lib/laptopProcurement-utils';
 import { logger } from '@/lib/logger';
+import { tooLargeMessage } from '@/lib/upload-limit';
 import type { ActionResult, LaptopDocument } from '@/types/laptopProcurement';
 import { revalidatePath } from 'next/cache';
 import type { QueryResultRow } from 'pg';
@@ -52,7 +53,7 @@ export async function uploadLaptopDocument(
       return { success: false, error: 'Unsupported attachment type.' };
     }
     if (file.size > MAX_LAPTOP_FILE_BYTES) {
-      return { success: false, error: 'File is too large. Maximum size is 10 MB.' };
+      return { success: false, error: tooLargeMessage(file.name) };
     }
 
     const requestRows = await sql<QueryResultRow[]>(

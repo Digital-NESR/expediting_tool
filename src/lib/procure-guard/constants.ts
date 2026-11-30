@@ -4,6 +4,7 @@
  * A plain module, deliberately NOT `'use server'`: none of this is an endpoint, and keeping it out
  * of the action files is what stops a constant from accidentally becoming a public POST target.
  */
+import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL } from '@/lib/upload-limit';
 import {
   ADHOC_STATUS_OPTIONS,
   ADVANCE_STATUS_OPTIONS,
@@ -59,7 +60,9 @@ export const STATUS_SORT_ORDER: ProcureGuardStatus[] = [
 export const PRIORITY_SORT_ORDER = ['Critical', 'High', 'Normal', 'Low'];
 export const MEANINGFUL_ACTIVITY_WHERE = "request_id > 0 AND action NOT ILIKE '%seeded%'";
 
-export const MAX_PROCURE_GUARD_FILE_BYTES = 10 * 1024 * 1024;
+/** The platform's upload cap (see `@/lib/upload-limit`); it used to be an unreachable 10 MB. */
+export const MAX_PROCURE_GUARD_FILE_BYTES = MAX_UPLOAD_BYTES;
+export const MAX_PROCURE_GUARD_FILE_LABEL = MAX_UPLOAD_LABEL;
 // document_type lands in a column the detail page groups on, so it is a closed vocabulary, not
 // free text — the request forms are the only uploaders and only ever send 'request_attachment'.
 /**

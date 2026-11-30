@@ -1,5 +1,6 @@
 'use server';
 
+import { tooLargeMessage, totalTooLarge, totalTooLargeMessage } from '@/lib/upload-limit';
 import { revalidatePath } from 'next/cache';
 import { withTransaction } from '@/lib/db/tx';
 import { AccessError } from '@/lib/require-access';
@@ -80,8 +81,9 @@ export async function createCommunication(form: FormData): Promise<Result> {
       return { success: false, error: 'Attach the document(s) the suppliers need to review.' };
     }
     for (const f of files) {
-      if (f.size > MAX_FILE_BYTES) return { success: false, error: `${f.name} is larger than 15 MB.` };
+      if (f.size > MAX_FILE_BYTES) return { success: false, error: tooLargeMessage(f.name) };
     }
+    if (totalTooLarge(files)) return { success: false, error: totalTooLargeMessage() };
     if (needsLetter(responseType) && !files.length) {
       return { success: false, error: 'Attach the letter the suppliers will sign.' };
     }

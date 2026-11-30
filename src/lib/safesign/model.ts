@@ -1,3 +1,4 @@
+import { MAX_UPLOAD_BYTES } from '@/lib/upload-limit';
 /**
  * The vocabulary of SafeSign, and the rules that need no database.
  *
@@ -134,8 +135,12 @@ export function needsLetter(type: ResponseType): boolean {
   return type === 'sign_letter' || type === 'upload_signed';
 }
 
-/** Files larger than this are refused on upload, on both sides. */
-export const MAX_FILE_BYTES = 15 * 1024 * 1024;
+/**
+ * Files larger than this are refused on upload, on both sides. The platform's cap (see
+ * `@/lib/upload-limit`); it used to be an unreachable 15 MB. Every file of a submission travels in
+ * one request, so the cap also applies to their total.
+ */
+export const MAX_FILE_BYTES = MAX_UPLOAD_BYTES;
 
 export function formatBytes(n: number): string {
   if (n < 1024) return `${n} B`;

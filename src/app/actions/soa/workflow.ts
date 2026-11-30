@@ -43,6 +43,7 @@ import { COVERED_STATUS_SQL, isCollectionWindowClosed } from '@/lib/soa/status';
 import { letterContext, loadTemplate } from '@/lib/soa/templates';
 import { MailNotConfiguredError, sendMail, type MailMessage } from '@/lib/soa/mail';
 import { MAX_SOA_BYTES, StatementRejected, storeStatement } from '@/lib/soa/submission-store';
+import { tooLargeMessage, totalTooLarge, totalTooLargeMessage } from '@/lib/upload-limit';
 
 const log = logger('soa-workflow');
 
@@ -550,6 +551,10 @@ export async function acceptSoaSubmission(
     if (!picked.length) {
       return { success: false, error: 'No statement file received.' };
     }
+    /* Both files travel in one request, so it is their total that has to fit. */
+    if (totalTooLarge(picked.map((p) => p.file))) {
+      return { success: false, error: totalTooLargeMessage() };
+    }
 
     /* Both are read and checked before either is stored. Storing as we go would leave a champion
        who dropped a PDF into the second box with the first already filed and the vendor already
@@ -557,11 +562,11 @@ export async function acceptSoaSubmission(
     const prepared: { kind: 'workbook' | 'email'; file: File; content: Buffer }[] = [];
     for (const { field, file } of picked) {
       if (file.size > MAX_SOA_BYTES) {
-        return { success: false, error: `${file.name} is larger than 10 MB.` };
+        return { success: false, error: tooLargeMessage(file.name) };
       }
       const content = Buffer.from(await file.arrayBuffer());
       if (content.byteLength > MAX_SOA_BYTES) {
-        return { success: false, error: `${file.name} is larger than 10 MB.` };
+        return { success: false, error: tooLargeMessage(file.name) };
       }
 
       // The extension and the browser's MIME claim are both claims; check the real leading bytes.

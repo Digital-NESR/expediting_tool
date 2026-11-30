@@ -21,6 +21,7 @@ import {
   sendSoaOutreach,
   setSoaVendorContacts,
 } from '@/app/actions/soa/workflow';
+import { totalTooLarge, totalTooLargeMessage } from '@/lib/upload-limit';
 import { deriveViewModel, fmtM } from './lib';
 import type { AppState, Handlers, SoaPayload, ToastType, Viewer } from './types';
 import Navbar from './components/Navbar';
@@ -421,6 +422,11 @@ export default function SoaConsolidationClient({
       const modal = state.modal;
       if (!modal || modal.type !== 'upload') return;
       if (!workbook && !email) return;
+      /* Both files go in one request, so their total has to fit the platform's cap. */
+      if (totalTooLarge([workbook, email].filter((f): f is File => Boolean(f)))) {
+        patch({ uploadError: totalTooLargeMessage() });
+        return;
+      }
       const formData = new FormData();
       if (workbook) formData.append('workbook', workbook);
       if (email) formData.append('email', email);

@@ -11,6 +11,13 @@ import {
   type SupplierView,
 } from '@/app/actions/safesign/supplier';
 import { formatBytes, formatDay, formatStamp, MAX_FILE_BYTES, RESPONSE_TYPE_LABEL } from '@/lib/safesign/model';
+import {
+  MAX_UPLOAD_LABEL,
+  sendUpload,
+  tooLargeMessage,
+  totalTooLarge,
+  totalTooLargeMessage,
+} from '@/lib/upload-limit';
 
 const INPUT =
   'w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none placeholder:text-slate-400 focus:border-[#307c4c] focus:ring-2 focus:ring-[#307c4c]/15';
@@ -213,8 +220,12 @@ function Respond({ token, session, view, onDone }: { token: string; session: str
   }
 
   async function submit() {
-    setBusy(true);
     setError(null);
+    if (totalTooLarge([...main, ...supporting])) {
+      setError(totalTooLargeMessage());
+      return;
+    }
+    setBusy(true);
     const form = new FormData();
     form.set('token', token);
     form.set('sessionToken', session);
@@ -225,7 +236,7 @@ function Respond({ token, session, view, onDone }: { token: string; session: str
     if (signature) form.set('signature', signature);
     for (const f of main) form.append('main', f);
     for (const f of supporting) form.append('supporting', f);
-    const r = await submitSupplierResponse(form);
+    const r = await sendUpload(() => submitSupplierResponse(form), 'Your response');
     setBusy(false);
     if (!r.success) setError(r.error ?? 'Could not submit.');
     else onDone();
@@ -345,7 +356,7 @@ function FilePicker({
     <div>
       <p className={LABEL}>{label}</p>
       <label className="flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-slate-300 bg-slate-50 px-4 py-4 text-sm text-slate-500 hover:border-[#307c4c]/50 hover:text-[#307c4c]">
-        <Paperclip className="h-4 w-4" /> {files.length && !multiple ? 'Replace file' : 'Choose file'}{multiple ? 's' : ''} (up to 15 MB each)
+        <Paperclip className="h-4 w-4" /> {files.length && !multiple ? 'Replace file' : 'Choose file'}{multiple ? 's' : ''} (up to {MAX_UPLOAD_LABEL} in all)
         <input
           type="file"
           multiple={multiple}
@@ -353,7 +364,7 @@ function FilePicker({
           onChange={(e) => {
             const picked = Array.from(e.target.files ?? []);
             const tooBig = picked.find((f) => f.size > MAX_FILE_BYTES);
-            if (tooBig) onError(`${tooBig.name} is larger than 15 MB.`);
+            if (tooBig) onError(tooLargeMessage(tooBig.name));
             const ok = picked.filter((f) => f.size <= MAX_FILE_BYTES);
             setFiles(multiple ? [...files, ...ok] : ok.slice(0, 1));
             e.target.value = '';

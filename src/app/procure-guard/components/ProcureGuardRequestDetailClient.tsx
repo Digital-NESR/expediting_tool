@@ -35,7 +35,7 @@ import ProcureGuardLogo from './ProcureGuardLogo';
 import ProcureGuardHomeButton from './ProcureGuardHomeButton';
 import ProcureGuardViewersManager from './ProcureGuardViewersManager';
 import { updateAdhocPaymentStatus, updateAdvancePaymentStatus } from '@/app/actions/procureGuard';
-import { uploadProcureGuardDocument } from '@/app/actions/procure-guard/documents';
+import { sendProcureGuardUpload } from '@/lib/procure-guard/send-upload';
 import {
   SAP_VERIFICATION_DOCUMENT_LABEL,
   SAP_VERIFICATION_DOCUMENT_TYPE,
@@ -793,7 +793,7 @@ export default function ProcureGuardRequestDetailClient({
     fd.append('request_id', String(request.id));
     fd.append('document_type', SAP_VERIFICATION_DOCUMENT_TYPE);
     fd.append('file', file);
-    const result = await uploadProcureGuardDocument(fd);
+    const result = await sendProcureGuardUpload(fd, file.name);
     setIsUploadingEvidence(false);
     if (!result.success) {
       setError(result.error ?? 'Upload failed. Please try again.');

@@ -1,3 +1,4 @@
+import { MAX_UPLOAD_BYTES } from '@/lib/upload-limit';
 /* ─── Low-level database access for Laptop Procurement: the `?`-placeholder query helpers,
    their transaction-bound twins, and the file limits the upload path enforces. ─── */
 
@@ -14,7 +15,8 @@ export type ExecResult = { rowCount: number; insertId: number };
 
 export const MEANINGFUL_ACTIVITY_WHERE = "request_id > 0 AND action NOT ILIKE '%seeded%'";
 
-export const MAX_LAPTOP_FILE_BYTES = 10 * 1024 * 1024;
+/** The platform's upload cap (see `@/lib/upload-limit`); it used to be an unreachable 10 MB. */
+export const MAX_LAPTOP_FILE_BYTES = MAX_UPLOAD_BYTES;
 
 export function fileBaseName(name: string): string {
   return name.replace(/\.[^/.]+$/, '').trim() || 'Attachment';

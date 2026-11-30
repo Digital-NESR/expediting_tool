@@ -1,5 +1,6 @@
 'use client';
 
+import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL, tooLargeMessage } from '@/lib/upload-limit';
 import { useCallback, useId, useRef, useState } from 'react';
 import type { ScreenProps } from '../../types';
 
@@ -22,7 +23,6 @@ import type { ScreenProps } from '../../types';
  * filling the form, waiting for the upload, and being told it was the wrong kind of file.
  */
 
-const MAX_BYTES = 10 * 1024 * 1024;
 const WORKBOOK = /\.(xlsx|xlsm|xls)$/i;
 const CORRESPONDENCE = /\.(eml|msg)$/i;
 
@@ -66,7 +66,7 @@ function DropZone({
       if (!accepted.test(chosen.name)) {
         return onError(`${chosen.name} does not belong in "${label}". ${hint}`);
       }
-      if (chosen.size > MAX_BYTES) return onError('That file is larger than 10 MB.');
+      if (chosen.size > MAX_UPLOAD_BYTES) return onError(tooLargeMessage(chosen.name));
       onFile(chosen);
     },
     [accepted, hint, label, onError, onFile],
@@ -214,7 +214,7 @@ export default function UploadModal({ vm }: ScreenProps) {
 
         <DropZone
           label="Statement spreadsheet"
-          hint="The filled-in Excel template · .xlsx, .xlsm or .xls · Max 10 MB"
+          hint={`The filled-in Excel template · .xlsx, .xlsm or .xls · Max ${MAX_UPLOAD_LABEL}`}
           accepted={WORKBOOK}
           acceptAttr=".xlsx,.xlsm,.xls"
           file={workbook}
@@ -224,7 +224,7 @@ export default function UploadModal({ vm }: ScreenProps) {
 
         <DropZone
           label="Supplier’s email"
-          hint="Their reply saved out of Outlook · .msg or .eml · Max 10 MB"
+          hint={`Their reply saved out of Outlook · .msg or .eml · Max ${MAX_UPLOAD_LABEL}`}
           accepted={CORRESPONDENCE}
           acceptAttr=".eml,.msg"
           file={email}

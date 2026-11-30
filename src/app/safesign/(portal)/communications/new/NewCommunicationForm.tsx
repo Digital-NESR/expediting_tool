@@ -6,6 +6,13 @@ import { useRouter } from 'next/navigation';
 import { FileText, Paperclip, X } from 'lucide-react';
 import { createCommunication } from '@/app/actions/safesign/communications';
 import {
+  MAX_UPLOAD_LABEL,
+  sendUpload,
+  tooLargeMessage,
+  totalTooLarge,
+  totalTooLargeMessage,
+} from '@/lib/upload-limit';
+import {
   ATTACHMENT_LABEL,
   ATTACHMENT_MODES,
   MAX_FILE_BYTES,
@@ -84,7 +91,7 @@ export default function NewCommunicationForm({
     const next = [...files];
     for (const f of Array.from(list)) {
       if (f.size > MAX_FILE_BYTES) {
-        setError(`${f.name} is larger than 15 MB.`);
+        setError(tooLargeMessage(f.name));
         continue;
       }
       next.push(f);
@@ -95,6 +102,10 @@ export default function NewCommunicationForm({
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    if (totalTooLarge(files)) {
+      setError(totalTooLargeMessage());
+      return;
+    }
     setBusy(true);
     const form = new FormData();
     form.set('title', title);
@@ -108,7 +119,7 @@ export default function NewCommunicationForm({
     form.set('letterIndex', String(letterIndex));
     for (const id of selected) form.append('vendorIds', String(id));
     for (const f of files) form.append('files', f);
-    const r = await createCommunication(form);
+    const r = await sendUpload(() => createCommunication(form), 'The communication');
     setBusy(false);
     if (!r.success || !r.id) {
       setError(r.error ?? 'Could not save.');
@@ -159,7 +170,7 @@ export default function NewCommunicationForm({
         <div>
           <span className={LABEL}>Documents</span>
           <label className="flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-slate-300 bg-slate-50 px-4 py-5 text-sm text-slate-500 hover:border-[#307c4c]/50 hover:text-[#307c4c]">
-            <Paperclip className="h-4 w-4" /> Add files (PDF, Word, images · up to 15 MB each)
+            <Paperclip className="h-4 w-4" /> Add files (PDF, Word, images · up to {MAX_UPLOAD_LABEL} in all)
             <input type="file" multiple className="hidden" onChange={(e) => { addFiles(e.target.files); e.target.value = ''; }} />
           </label>
           {files.length > 0 && (

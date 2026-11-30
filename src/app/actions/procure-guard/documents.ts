@@ -23,6 +23,7 @@ import {
   isValidEmail,
   MAX_PROCURE_GUARD_DOCUMENT_NAME_CHARS,
   MAX_PROCURE_GUARD_FILE_BYTES,
+  MAX_PROCURE_GUARD_FILE_LABEL,
   PROCURE_GUARD_DOCUMENT_TYPES,
   PROCUREGUARD_DATA_TAG,
   SAP_VERIFICATION_DOCUMENT_LABEL,
@@ -121,7 +122,10 @@ export async function uploadProcureGuardDocument(
     }
 
     if (file.size > MAX_PROCURE_GUARD_FILE_BYTES) {
-      return { success: false, error: 'File is too large. Maximum size is 10 MB.' };
+      return {
+        success: false,
+        error: `File is too large. Maximum size is ${MAX_PROCURE_GUARD_FILE_LABEL}.`,
+      };
     }
 
     const table =

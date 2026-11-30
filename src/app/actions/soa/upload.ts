@@ -6,6 +6,7 @@ import { validateUploadSignature, uploadMimeTypeFor } from '@/lib/documents';
 import { verificationCodeEmail } from '@/lib/soa/email-template';
 import { sendMail } from '@/lib/soa/mail';
 import { MAX_SOA_BYTES, StatementRejected, storeStatement } from '@/lib/soa/submission-store';
+import { tooLargeMessage } from '@/lib/upload-limit';
 import {
   CODE_TTL_SECONDS,
   issueUploadCode,
@@ -209,11 +210,11 @@ export async function submitSoaUploadFile(
     if (!(file instanceof File) || file.size === 0) {
       return { success: false, error: 'Choose the completed Excel file to upload.' };
     }
-    if (file.size > MAX_SOA_BYTES) return { success: false, error: 'That file is larger than 10 MB.' };
+    if (file.size > MAX_SOA_BYTES) return { success: false, error: tooLargeMessage() };
 
     const content = Buffer.from(await file.arrayBuffer());
     if (content.byteLength > MAX_SOA_BYTES) {
-      return { success: false, error: 'That file is larger than 10 MB.' };
+      return { success: false, error: tooLargeMessage() };
     }
 
     // The extension and the browser's MIME claim are both claims; check the real leading bytes.

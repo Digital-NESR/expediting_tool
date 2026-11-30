@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { MAX_UPLOAD_BYTES, sendUpload, tooLargeMessage } from '@/lib/upload-limit';
 import {
   getSoaUploadState,
   requestSoaUploadCode,
@@ -25,7 +26,6 @@ import {
 const BRAND = '#2A7E4F';
 
 /** The server decides this; the copy here only saves a supplier a pointless upload. */
-const MAX_MB = 10;
 const ACCEPTED = /\.(xlsx|xlsm|xls)$/i;
 
 /** Per link, so a champion holding two open does not overwrite one session with the other. */
@@ -140,9 +140,9 @@ export default function SoaUploadClient({
         'That is not an Excel file. Send back the template that came with the request.',
       );
     }
-    if (chosen.size > MAX_MB * 1024 * 1024) {
+    if (chosen.size > MAX_UPLOAD_BYTES) {
       setFile(null);
-      return setError(`That file is larger than ${MAX_MB} MB.`);
+      return setError(tooLargeMessage());
     }
     setError(null);
     setFile(chosen);
@@ -160,7 +160,10 @@ export default function SoaUploadClient({
     setError(null);
     const form = new FormData();
     form.set('file', file);
-    const res = await submitSoaUploadFile(token, form, session ?? undefined);
+    const res = await sendUpload(
+      () => submitSoaUploadFile(token, form, session ?? undefined),
+      file.name,
+    );
     setBusy(false);
     if (!res.success || !res.data) return setError(res.error ?? 'Could not accept that file.');
     // Nothing more is owed from this tab, and the statement is filed.

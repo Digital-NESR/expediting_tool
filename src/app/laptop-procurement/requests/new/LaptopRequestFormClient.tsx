@@ -8,6 +8,7 @@ import {
   updateLaptopRequest,
   uploadLaptopDocument,
 } from '@/app/actions/laptopProcurement';
+import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL, sendUpload } from '@/lib/upload-limit';
 import {
   COUNTRY_OPTIONS,
   DEVICE_TYPE_OPTIONS,
@@ -38,7 +39,6 @@ const LOCKED_INP =
   'w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-500 shadow-sm outline-none cursor-not-allowed';
 const DISPLAY_INP =
   'w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 shadow-sm';
-const MAX_FILE_BYTES = 10 * 1024 * 1024;
 
 // Display-only labels — the option's value (and everything downstream: DB column,
 // approval routing) stays the plain REQUEST_TYPE_OPTIONS string.
@@ -117,7 +117,7 @@ function AttachmentPicker({
           Choose files
         </label>
         <p className="text-xs leading-relaxed text-slate-500">
-          Attach supporting documents (quotes, photos, approvals) up to 10 MB each.
+          Attach supporting documents (quotes, photos, approvals) up to {MAX_UPLOAD_LABEL} each.
         </p>
       </div>
       {files.length === 0 ? (
@@ -368,8 +368,8 @@ export default function LaptopRequestFormClient({
     if (!typeOfDevice) e.typeOfDevice = 'Type of device is required.';
     if (!specialRequirements.trim())
       e.specialRequirements = 'Special requirements / justification is required.';
-    if (selectedFiles.some((file) => file.size > MAX_FILE_BYTES))
-      e.attachments = 'Each file must be 10 MB or smaller.';
+    if (selectedFiles.some((file) => file.size > MAX_UPLOAD_BYTES))
+      e.attachments = `Each file must be ${MAX_UPLOAD_LABEL} or smaller. Compress the PDF or split it into parts.`;
     return e;
   }
 
@@ -380,7 +380,7 @@ export default function LaptopRequestFormClient({
       fd.append('request_id', String(requestId));
       fd.append('document_type', 'request_attachment');
       fd.append('custom_name', fileBaseName(file.name));
-      const uploaded = await uploadLaptopDocument(fd);
+      const uploaded = await sendUpload(() => uploadLaptopDocument(fd), file.name);
       if (!uploaded.success) return uploaded.error || `Upload failed for ${file.name}.`;
     }
     return '';

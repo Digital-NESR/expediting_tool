@@ -6,10 +6,12 @@ import { DOCUMENT_STAGES } from '@/lib/tite-stage-config';
 import type { PendingUpload } from '@/lib/tite-stage-config';
 import type { ShipmentDocument } from '@/types/tite';
 import { shortDate } from '@/lib/format';
+import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL, sendUpload } from '@/lib/upload-limit';
 
 /* ─── Constants ──────────────────────────────────────────────── */
 
-const MAX_FILE_BYTES = 10 * 1024 * 1024; // 10 MB
+/* The platform's upload cap (see `@/lib/upload-limit`); it used to be an unreachable 10 MB. */
+const MAX_FILE_BYTES = MAX_UPLOAD_BYTES;
 
 /* ─── Internal types ─────────────────────────────────────────── */
 
@@ -227,7 +229,7 @@ export default function DocumentUploadSection({
     if (f.size > MAX_FILE_BYTES) {
       updateFile(typeKey, localId, {
         status: 'error',
-        error: `File too large (${fmtBytes(f.size)}). Maximum is 10 MB.`,
+        error: `File too large (${fmtBytes(f.size)}). Maximum is ${MAX_UPLOAD_LABEL}; compress it or split a PDF into parts.`,
       });
       return;
     }
@@ -247,7 +249,7 @@ export default function DocumentUploadSection({
     fd.append('document_type', typeKey);
     fd.append('custom_name', f.customName);
 
-    const result = await uploadShipmentDocument(fd);
+    const result = await sendUpload(() => uploadShipmentDocument(fd), f.file.name);
     if (result.success && result.document) {
       updateFile(typeKey, localId, {
         dbId: result.document.id,

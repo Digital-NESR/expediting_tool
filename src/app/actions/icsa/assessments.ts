@@ -1,5 +1,6 @@
 'use server';
 
+import { MAX_UPLOAD_LABEL } from '@/lib/upload-limit';
 import type { QueryResultRow } from 'pg';
 import { revalidatePath } from 'next/cache';
 import { AccessError } from '@/lib/require-access';
@@ -298,7 +299,7 @@ export async function uploadIcsaEvidence(
     if (file.size > MAX_EVIDENCE_BYTES) {
       return {
         success: false,
-        error: `${file.name} is over 5 MB. Put it on SharePoint and paste the link as the evidence reference.`,
+        error: `${file.name} is over ${MAX_UPLOAD_LABEL}. Put it on SharePoint and paste the link as the evidence reference.`,
       };
     }
     if (!ALLOWED_EXT.test(file.name)) {

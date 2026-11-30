@@ -1,5 +1,6 @@
 'use server';
 
+import { MAX_UPLOAD_BYTES, tooLargeMessage } from '@/lib/upload-limit';
 /* ─── Customs and shipping attachments. ─── */
 
 import titePool from '@/lib/db-tite';
@@ -43,6 +44,8 @@ export async function uploadShipmentDocument(
     if (!file || !shipmentId || !Number.isFinite(shipmentId)) {
       return { success: false, error: 'Missing required fields.' };
     }
+    /* There was no size check here at all; the platform's cap was the only one. */
+    if (file.size > MAX_UPLOAD_BYTES) return { success: false, error: tooLargeMessage(file.name) };
 
     const denied = await denyShipmentEdit(user, shipmentId);
     if (denied) return forbidden(denied);

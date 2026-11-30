@@ -1,3 +1,4 @@
+import { MAX_UPLOAD_BYTES } from '@/lib/upload-limit';
 import type { IcsaQuestion, IcsaSection, IcsaSectionKey } from './questions';
 
 /**
@@ -135,7 +136,8 @@ export const ANSWER_FIELDS = ['r', 'm', 'rf', 'ac', 'ow', 'du'] as const;
 export const ANSWER_FIELD_MAX = 4000;
 
 /** Evidence limits. Bigger files belong on SharePoint, linked from the evidence reference. */
-export const MAX_EVIDENCE_BYTES = 5 * 1024 * 1024;
+/* The platform's upload cap (see `@/lib/upload-limit`); 5 MB could never get through. */
+export const MAX_EVIDENCE_BYTES = MAX_UPLOAD_BYTES;
 export const MAX_FILES_PER_QUESTION = 5;
 
 /** "Q4.12" → "q4_12": the JSON key an answer is stored under. */

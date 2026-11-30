@@ -1,5 +1,6 @@
 'use server';
 
+import { MAX_UPLOAD_BYTES, tooLargeMessage } from '@/lib/upload-limit';
 import type { QueryResultRow } from 'pg';
 import { cache } from 'react';
 import { unstable_cache } from 'next/cache';
@@ -2962,7 +2963,8 @@ export async function logExport(scopeLabel: string, rowCount: number): Promise<v
  * 5 MiB the browser-side check already enforces — a hair under the old effective ceiling, and
  * exactly equal to the client limit, so no upload that used to succeed is refused now.
  */
-const MAX_DOC_BYTES = 5 * 1024 * 1024;
+/* Now the platform's upload cap (see `@/lib/upload-limit`): 5 MiB could never get through. */
+const MAX_DOC_BYTES = MAX_UPLOAD_BYTES;
 
 export async function addEntryDocument(entryId: number, formData: FormData): Promise<void> {
   const actor = await requireCatalogActor('Contributor');
@@ -2974,14 +2976,14 @@ export async function addEntryDocument(entryId: number, formData: FormData): Pro
   // browser shipped ~33% more than the file weighed and the server stored that inflated text.
   const file = formData.get('file');
   if (!(file instanceof File) || file.size === 0) throw new Error('No file content received.');
-  if (file.size > MAX_DOC_BYTES) throw new Error('File is too large — max 5 MB.');
+  if (file.size > MAX_DOC_BYTES) throw new Error(tooLargeMessage());
 
   const docType = String(formData.get('docType') ?? '').trim() || null;
   const sizeLabel = String(formData.get('sizeLabel') ?? '').trim() || null;
 
   const content = Buffer.from(await file.arrayBuffer());
   // `file.size` is the client's word for it; this is the length actually received.
-  if (content.byteLength > MAX_DOC_BYTES) throw new Error('File is too large — max 5 MB.');
+  if (content.byteLength > MAX_DOC_BYTES) throw new Error(tooLargeMessage());
 
   // The extension and the browser-reported type are both claims. Check the real leading bytes
   // against them before storing anything. (A sanity check on disguised uploads, not a virus scan —
