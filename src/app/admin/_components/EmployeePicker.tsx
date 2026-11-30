@@ -45,19 +45,28 @@ export function EmployeePicker({
   const [answered, setAnswered] = useState<{
     query: string;
     rows: EmployeeDirectoryEntry[];
+    failed?: boolean;
   } | null>(null);
 
   const query = q.trim();
   const tooShort = query.length < 2;
-  const rows = answered?.query === query ? answered.rows : null;
+  const current = answered?.query === query ? answered : null;
+  const rows = current ? current.rows : null;
 
   useEffect(() => {
     const pending = q.trim();
     if (pending.length < 2) return;
     let active = true;
     const t = setTimeout(async () => {
-      const r = await searchEmployees(pending);
-      if (active) setAnswered({ query: pending, rows: r });
+      /* The action never throws, but the call to it can: a page left open across a redeploy
+         asks for an action the new build no longer has. Uncaught, that left the picker on
+         "Searching…" for good (RRSM admin, 30 Nov 2026). */
+      try {
+        const r = await searchEmployees(pending);
+        if (active) setAnswered({ query: pending, rows: r });
+      } catch {
+        if (active) setAnswered({ query: pending, rows: [], failed: true });
+      }
     }, 250);
     return () => {
       active = false;
@@ -86,6 +95,10 @@ export function EmployeePicker({
           <div className="px-2 py-3 text-xs text-slate-400">Type at least 2 characters.</div>
         ) : rows === null ? (
           <div className="px-2 py-3 text-xs text-slate-400">{searchingLabel}</div>
+        ) : current?.failed ? (
+          <div className="px-2 py-3 text-xs text-red-600">
+            The search could not reach the server. Reload the page and try again.
+          </div>
         ) : rows.length === 0 ? (
           <div className="px-2 py-3 text-xs text-slate-400">{noMatchesLabel}</div>
         ) : (

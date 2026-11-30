@@ -58,7 +58,8 @@ export default function EmployeeAutocomplete({
     setLoading(true);
     let cancelled = false;
     const t = setTimeout(async () => {
-      const rows = await searchEmployees(q);
+      // A call that throws (a page open across a redeploy) must not leave the spinner on.
+      const rows = await searchEmployees(q).catch(() => []);
       if (cancelled) return;
       setResults(rows);
       setHighlight(0);
