@@ -1,9 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { PurchaseOrder } from '@/types/po';
 import {
   compareValues,
   daysDiff,
+  deliveryStatus,
   formatCurrency,
   formatCurrencyCompact,
   formatDate,
@@ -52,6 +53,44 @@ describe('daysDiff', () => {
      date lands a row in On Track rather than Past Due. */
   it.each([null, undefined, '', 'not a date'])('returns 0 for %j', (raw) => {
     expect(daysDiff(raw)).toBe(0);
+  });
+});
+
+describe('deliveryStatus (matches Power BI)', () => {
+  afterEach(() => vi.useRealTimers());
+  /* 30 Nov 2026 local time, early and late in the day: the answer must not depend on the hour.
+     Local, so the tests hold whatever timezone the machine running them is in. */
+  const at = (hour: number, minute = 0) => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 10, 30, hour, minute));
+  };
+
+  it.each([1, 23])(
+    'counts a line due today as Past Due (at %i:00)',
+    (now) => {
+      at(now);
+      expect(deliveryStatus('2026-11-30')).toBe('Past Due');
+      expect(deliveryStatus('2026-11-30T00:00:00.000Z')).toBe('Past Due');
+      expect(deliveryStatus('2026-11-29')).toBe('Past Due');
+    },
+  );
+
+  it('puts tomorrow to seven days out in Due Soon, and later On Track', () => {
+    at(12);
+    expect(deliveryStatus('2026-12-01')).toBe('Due Soon');
+    expect(deliveryStatus('2026-12-07')).toBe('Due Soon');
+    expect(deliveryStatus('2026-12-08')).toBe('On Track');
+  });
+
+  it('counts whole calendar days', () => {
+    at(23, 30);
+    expect(daysDiff('2026-11-30')).toBe(0);
+    expect(daysDiff('2026-11-29')).toBe(-1);
+    expect(daysDiff('2026-12-01')).toBe(1);
+  });
+
+  it.each([null, undefined, '', 'not a date'])('never calls a line with no date %j Past Due', (raw) => {
+    expect(deliveryStatus(raw)).toBe('On Track');
   });
 });
 

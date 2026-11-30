@@ -66,11 +66,47 @@ export function formatCurrencyCompact(raw: number | string | null | undefined): 
   }).format(n);
 }
 
+/**
+ * Whole calendar days from today to the date: 0 is today, -1 yesterday, 1 tomorrow. Returns 0
+ * for a missing or unreadable date; `deliveryStatus` checks for that before using it.
+ *
+ * Calendar days, not elapsed time. It used to be `ceil((date - now) / 1 day)`, which made the
+ * answer depend on the time of day: a line due today was 0 from 04:00 (UTC midnight, in the Gulf)
+ * but 1 before it. The delivery date is a plain date in SAP, so the date part is read as it
+ * stands (the API sends `YYYY-MM-DD...`) and compared with today's local date.
+ */
 export function daysDiff(raw: string | null | undefined): number {
-  if (!raw) return 0;
+  const due = calendarDay(raw);
+  if (due === null) return 0;
+  const now = new Date();
+  return Math.round((due - Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())) / 86_400_000);
+}
+
+function calendarDay(raw: string | null | undefined): number | null {
+  if (!raw) return null;
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(raw);
+  if (m) return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
   const d = new Date(raw);
-  if (isNaN(d.getTime())) return 0;
-  return Math.ceil((d.getTime() - Date.now()) / 86_400_000);
+  return isNaN(d.getTime()) ? null : Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+}
+
+export type DeliveryStatus = 'Past Due' | 'Due Soon' | 'On Track';
+
+/**
+ * The one rule for a line's delivery status, used by the KPI cards, the status tiles and filter,
+ * the row badges and the PO roll-up.
+ *
+ * Matches the Open PO | Past Due Analysis report in Power BI (user decision, 30 Nov 2026): a line
+ * is Past Due on its delivery date, not the day after. It used to be the day after, which put the
+ * 90 UAE lines due that day in Due Soon and made UAE read 487 past due against Power BI's 577.
+ * Power BI's "Due In" is Due Soon + On Track here; Due Soon is the next 7 days.
+ *
+ * A line with no delivery date is On Track: there is no date it can be late against.
+ */
+export function deliveryStatus(raw: string | null | undefined): DeliveryStatus {
+  if (calendarDay(raw) === null) return 'On Track';
+  const diff = daysDiff(raw);
+  return diff <= 0 ? 'Past Due' : diff <= 7 ? 'Due Soon' : 'On Track';
 }
 
 export function compareValues(a: string, b: string): number {

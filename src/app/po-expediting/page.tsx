@@ -24,7 +24,7 @@ import { DS_DISPLAY_LABELS } from '@/lib/ds-codes';
 import type { PoGroup, PoSortKey, SortDir } from './_lib/types';
 import {
   compareValues,
-  daysDiff,
+  deliveryStatus,
   formatCurrency,
   formatCurrencyCompact,
   formatDate,
@@ -373,11 +373,10 @@ export default function Dashboard() {
      rows rather than from separate passes, so a card can never report more POs than it has
      lines. */
   const stats = useMemo(() => {
-    const isPastDue = (r: (typeof filtered)[number]) => daysDiff(r['Delivery Date']) < 0;
-    const isDueSoon = (r: (typeof filtered)[number]) => {
-      const d = daysDiff(r['Delivery Date']);
-      return d >= 0 && d <= 7;
-    };
+    const isPastDue = (r: (typeof filtered)[number]) =>
+      deliveryStatus(r['Delivery Date']) === 'Past Due';
+    const isDueSoon = (r: (typeof filtered)[number]) =>
+      deliveryStatus(r['Delivery Date']) === 'Due Soon';
     const pastDueRows = filtered.filter(isPastDue);
     const dueSoonRows = filtered.filter(isDueSoon);
     const posIn = (rows: typeof filtered) => new Set(rows.map((r) => r['PO Number'])).size;

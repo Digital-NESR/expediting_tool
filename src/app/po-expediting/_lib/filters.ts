@@ -4,13 +4,11 @@
 
 import type { PurchaseOrder } from '@/types/po';
 import type { PoSortKey } from './types';
-import { daysDiff } from './format';
+import { deliveryStatus } from './format';
 
 export function rowMatchesStatus(r: PurchaseOrder, statuses: string[]): boolean {
   if (statuses.length === 0) return true;
-  const diff = daysDiff(r['Delivery Date']);
-  const s = diff < 0 ? 'Past Due' : diff <= 7 ? 'Due Soon' : 'On Track';
-  return statuses.includes(s);
+  return statuses.includes(deliveryStatus(r['Delivery Date']));
 }
 
 export function rowMatchesSearch(r: PurchaseOrder, term: string): boolean {

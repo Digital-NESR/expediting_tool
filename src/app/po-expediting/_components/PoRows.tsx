@@ -4,7 +4,7 @@ import { memo } from 'react';
 import type { PurchaseOrder } from '@/types/po';
 import { SquareCheckbox } from '@/components/SquareCheckbox';
 import type { PoGroup } from '../_lib/types';
-import { daysDiff, formatCurrency, formatDate } from '../_lib/format';
+import { deliveryStatus, formatCurrency, formatDate } from '../_lib/format';
 import { getPOMajorityDSCode, getPOStatusSummary } from '../_lib/po-status';
 import { DeliveryBadge } from './DeliveryBadge';
 import { DSTooltipBadge } from './DSTooltipBadge';
@@ -47,7 +47,7 @@ export const PoLineItemRow = memo(
     onRowClick: (line: PurchaseOrder) => void;
     toggleSelection: (line: PurchaseOrder) => void;
   }) {
-    const diff = daysDiff(line['Delivery Date']);
+    const late = deliveryStatus(line['Delivery Date']) === 'Past Due';
     const isMatch =
       term !== '' &&
       (String(line['SAP MAT ID'] ?? '')
@@ -100,7 +100,7 @@ export const PoLineItemRow = memo(
           {formatCurrency(line['Open PO Value USD'])}
         </td>
         <td
-          className={`py-3 px-4 text-sm whitespace-nowrap font-medium ${diff < 0 ? 'text-red-600' : 'text-slate-600'}`}
+          className={`py-3 px-4 text-sm whitespace-nowrap font-medium ${late ? 'text-red-600' : 'text-slate-600'}`}
         >
           {formatDate(line['Delivery Date'])}
         </td>
@@ -161,7 +161,7 @@ export const PoParentRow = memo(
     selectMultipleLines: (lines: PurchaseOrder[]) => void;
     deselectMultipleLines: (lines: PurchaseOrder[]) => void;
   }) {
-    const diff = daysDiff(group.earliestDate);
+    const late = deliveryStatus(group.earliestDate) === 'Past Due';
     const majorityDSCode = getPOMajorityDSCode(group.lines);
     const statusSummary = getPOStatusSummary(group.lines);
     return (
@@ -190,7 +190,7 @@ export const PoParentRow = memo(
           {formatCurrency(group.totalValue)}
         </td>
         <td
-          className={`p-4 pl-6 text-sm whitespace-nowrap font-medium ${diff < 0 ? 'text-red-600' : 'text-slate-600'}`}
+          className={`p-4 pl-6 text-sm whitespace-nowrap font-medium ${late ? 'text-red-600' : 'text-slate-600'}`}
         >
           {formatDate(group.earliestDate)}
         </td>

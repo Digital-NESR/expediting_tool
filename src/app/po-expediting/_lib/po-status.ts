@@ -2,7 +2,7 @@
    Both are pure and both drive what a buyer sees on the collapsed PO row. */
 
 import type { PurchaseOrder } from '@/types/po';
-import { daysDiff } from './format';
+import { deliveryStatus } from './format';
 
 export interface StatusSummary {
   majority: 'PAST DUE' | 'DUE SOON' | 'ON TRACK';
@@ -14,9 +14,9 @@ export function getPOStatusSummary(lines: PurchaseOrder[]): StatusSummary {
     dueSoon = 0,
     onTrack = 0;
   for (const line of lines) {
-    const diff = daysDiff(line['Delivery Date']);
-    if (diff < 0) pastDue++;
-    else if (diff <= 7) dueSoon++;
+    const status = deliveryStatus(line['Delivery Date']);
+    if (status === 'Past Due') pastDue++;
+    else if (status === 'Due Soon') dueSoon++;
     else onTrack++;
   }
   const majority =
