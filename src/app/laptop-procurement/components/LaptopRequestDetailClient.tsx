@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   DEVICE_AGE_OPTIONS,
+  EXISTING_DEVICE_AGE_OPTIONS,
   DEVICE_TYPE_OPTIONS,
   FIRST_COMPUTER_DECLARATION,
   WORKFLOW_STEPS,
@@ -547,7 +548,7 @@ function ExistingDeviceFields({
         </label>
         <select className={INP} value={age} onChange={(e) => setAge(e.target.value)}>
           <option value="">Select age</option>
-          {DEVICE_AGE_OPTIONS.map((o) => (
+          {EXISTING_DEVICE_AGE_OPTIONS.map((o) => (
             <option key={o} value={o}>
               {o}
             </option>

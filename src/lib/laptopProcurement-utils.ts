@@ -299,6 +299,21 @@ export const DEVICE_TYPE_OPTIONS = ['Laptop', 'Desktop'];
 export const DEVICE_AGE_OPTIONS = ['< 1 year', '1-3 years', '4-5 years', '5+ years'];
 
 /**
+ * The same ages, plus N/A, for the device being *replaced*.
+ *
+ * A Unit request does not always have a prior machine - sometimes the answer is
+ * simply that there isn't one - but every Existing Device field is required
+ * before the IT Manager can send the request on. The other five are free text,
+ * so "N/A" could always be typed into them; age was a dropdown that offered no
+ * way to say it, which left that case with nothing truthful to pick.
+ *
+ * Not added to DEVICE_AGE_OPTIONS itself: that list also fills the age of a
+ * machine being handed out from inventory, and a real device on a shelf always
+ * has an age. N/A there would only buy a hole in the inventory record.
+ */
+export const EXISTING_DEVICE_AGE_OPTIONS = [...DEVICE_AGE_OPTIONS, 'N/A'];
+
+/**
  * The model a requester picks when no catalogued device fits.
  *
  * Lives here rather than beside the Freshservice code so the admin screen can
