@@ -10,7 +10,8 @@ import { formatDay, RESPONSE_TYPE_LABEL, type ResponseType } from './model';
  *   POST N8N_SAFESIGN_WEBHOOK_URL  { kind, to, cc, subject, bodyHtml, meta }
  *   header X-Webhook-Secret: N8N_SAFESIGN_WEBHOOK_SECRET
  *
- * SAFESIGN_MAIL_TEST_RECIPIENT, when set, reroutes every message to that one inbox with
+ * SAFESIGN_MAIL_TEST_RECIPIENT, when set, reroutes every message to those inboxes (one address, or
+ * several separated by commas) with
  * "[COMPLYCONNECT TEST]" in the subject and the real recipients listed at the top, so the pilot can be
  * rehearsed without mailing a supplier.
  */
@@ -321,15 +322,18 @@ export async function sendSafeSignMail(mail: SafeSignMail): Promise<NotifyResult
   }
 
   let { to, cc = [], subject, bodyHtml } = mail;
-  const testInbox = clean(process.env.SAFESIGN_MAIL_TEST_RECIPIENT);
-  if (testInbox) {
+  const testInboxes = clean(process.env.SAFESIGN_MAIL_TEST_RECIPIENT)
+    .split(/[,;\s]+/)
+    .map((e) => e.trim().toLowerCase())
+    .filter((e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e));
+  if (testInboxes.length) {
     bodyHtml =
       `<p style="background:#fff7e6;padding:8px 12px;font-size:12px;color:#8a5a00">` +
       `TEST MODE. Would have gone to: ${esc(to.join(', '))}` +
       (cc.length ? ` · CC: ${esc(cc.join(', '))}` : '') +
       `</p>` +
       bodyHtml;
-    to = [testInbox];
+    to = [...new Set(testInboxes)];
     cc = [];
     subject = `[COMPLYCONNECT TEST] ${subject}`;
   }
