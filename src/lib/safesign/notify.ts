@@ -247,7 +247,7 @@ export function approvalRequestMail(input: {
   suppliers: number;
   url: string;
 }): SafeSignMail {
-  const who = input.step === 'scm' ? 'as supply chain manager' : 'for final approval';
+  const who = input.step === 'scm' ? 'as supply chain manager' : 'as final approver';
   return {
     kind: 'staff.approval_request',
     to: input.to,
